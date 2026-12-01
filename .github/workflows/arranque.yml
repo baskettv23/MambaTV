@@ -1,0 +1,700 @@
+name: Bootstrap
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generar proyecto
+        run: |
+          set -e
+          mkdir -p web/icons .github/workflows
+          mkdir -p android/app/src/main/java/com/baskettv23/mambatv
+          mkdir -p android/app/src/main/res/values android/app/src/main/res/drawable
+
+          pip install pillow -q
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw
+
+          def bez(p0, p1, p2, p3, n=12):
+              out = []
+              for i in range(n + 1):
+                  t = i / n
+                  x = (1-t)**3*p0[0] + 3*(1-t)**2*t*p1[0] + 3*(1-t)*t*t*p2[0] + t**3*p3[0]
+                  y = (1-t)**3*p0[1] + 3*(1-t)**2*t*p1[1] + 3*(1-t)*t*t*p2[1] + t**3*p3[1]
+                  out.append((x, y))
+              return out
+
+          def icon(size, path):
+              img = Image.new("RGB", (size, size), "#06060a")
+              d = ImageDraw.Draw(img)
+              k = size / 108
+              def tri(pts, col, w):
+                  d.line([(x*k, y*k) for x, y in pts] + [(pts[0][0]*k, pts[0][1]*k)],
+                         fill=col, width=max(1, round(w*k)), joint="curve")
+              tri([(20,74),(40,40),(60,74)], "#00E5FF", 2)
+              tri([(34,80),(54,28),(76,80)], "#FF2D95", 2.5)
+              pts = []
+              pts += bez((58,58),(58,48),(65,42),(65,42))
+              pts += bez((65,42),(63,50),(67,52),(67,52))
+              pts += bez((67,52),(71,54),(73,45),(73,45))
+              pts += bez((73,45),(78,52),(73,58),(73,58))
+              d.line([(x*k, y*k) for x, y in pts], fill="#A855F7", width=max(1, round(2.5*k)), joint="curve")
+              img.save(path)
+
+          icon(512, "web/icons/icon-512.png")
+          icon(192, "web/icons/icon-192.png")
+          PY
+
+          cat > README.md <<'EOF'
+          # MambaTV
+
+          App de streaming con interfaz neón. Web instalable + APK Android.
+
+          - Web: https://baskettv23.github.io/MambaTV/
+          - APK: https://github.com/baskettv23/MambaTV/releases
+
+          Catálogo en vivo desde CineCalidad. Si el dominio cambia, editá MIRRORS en web/app.js.
+          EOF
+
+          cat > .gitignore <<'EOF'
+          .gradle/
+          android/build/
+          android/app/build/
+          android/local.properties
+          .idea/
+          *.iml
+          .DS_Store
+          EOF
+
+          cat > web/index.html <<'EOF'
+          <!doctype html>
+          <html lang="es">
+          <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+          <meta name="theme-color" content="#06060a">
+          <title>MambaTV</title>
+          <link rel="manifest" href="manifest.webmanifest">
+          <link rel="apple-touch-icon" href="icons/icon-192.png">
+          <style>
+            :root{--bg:#06060a;--fg:#ececf4;--muted:#8b8b9c;--cyan:#00e5ff;--pink:#ff2d95}
+            *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+            html,body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+            body{padding-bottom:76px;max-width:520px;margin:0 auto;overflow-x:hidden}
+            header{display:flex;align-items:center;gap:12px;padding:10px 14px}
+            .ico{width:23px;height:23px;color:var(--cyan);flex:0 0 auto}
+            .gear{color:var(--pink)}
+            .logo{flex:1;display:flex;justify-content:center}
+            .logo svg{height:32px}
+            .avatar{width:25px;height:25px;border-radius:6px;background:linear-gradient(160deg,#3b82f6,#2563eb);display:grid;place-items:center;color:#fff}
+            .search{display:flex;align-items:center;gap:9px;margin:2px 12px 12px;padding:12px 13px;background:#0f0f18;border:1px solid #262638;border-radius:12px}
+            .search input{background:none;border:0;outline:0;color:var(--fg);font:inherit;font-size:14.5px;width:100%}
+            .search input::placeholder{color:var(--muted)}
+            .hero{position:relative;padding:0 12px 6px}
+            .hero::before{content:"";position:absolute;inset:-40px -30px 40px;z-index:0;
+              background:radial-gradient(58% 46% at 24% 26%,rgba(124,58,237,.55),transparent 70%),
+                         radial-gradient(52% 44% at 82% 22%,rgba(249,115,22,.42),transparent 72%),
+                         radial-gradient(60% 50% at 52% 62%,rgba(219,39,119,.30),transparent 74%);filter:blur(9px)}
+            .hero>*{position:relative;z-index:1}
+            .tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:1.6px;color:var(--cyan);
+              border:1px solid rgba(0,229,255,.35);background:rgba(0,229,255,.07);padding:5px 9px;border-radius:6px;box-shadow:0 0 14px rgba(0,229,255,.22)}
+            .poster{width:236px;height:330px;margin:12px auto 14px;border-radius:6px;overflow:hidden;position:relative;
+              background:radial-gradient(80% 60% at 30% 20%,#3b0f52,#0b0b16 70%);box-shadow:0 18px 40px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.09)}
+            .poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+            .meta{display:flex;align-items:center;gap:9px;font-size:14px;margin-bottom:9px;flex-wrap:wrap}
+            .chip{font-size:13.5px;font-weight:600;color:var(--cyan);background:#0c2a31;border:1px solid rgba(0,229,255,.28);padding:5px 10px;border-radius:7px}
+            .star{color:#fbbf24}
+            .muted{color:var(--muted)}
+            .desc{font-size:14px;line-height:1.45;color:#b8b8c8;margin:0 0 14px}
+            .actions{display:flex;gap:10px;margin-bottom:10px}
+            .btn{font:inherit;font-size:15px;font-weight:700;border-radius:9px;padding:12px 16px;cursor:pointer;
+              display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;color:var(--fg);background:none}
+            .play{flex:1.15;background:linear-gradient(100deg,#ff2d95,#e0197e);color:#fff;box-shadow:0 0 20px rgba(255,45,149,.42);border:0}
+            .ghost{flex:1;border-color:#5c5c6e}
+            .ghost.sm{flex:0 0 auto;font-size:14.5px;padding:10px 15px}
+            .row{padding:0 12px;margin:18px 0 0}
+            .row h3{font-size:14px;margin:0 0 9px}
+            .strip{display:flex;gap:9px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+            .strip::-webkit-scrollbar{display:none}
+            .card{flex:0 0 104px;cursor:pointer}
+            .card .th{width:104px;height:150px;border-radius:8px;overflow:hidden;background:linear-gradient(150deg,#1b1030,#0d0d17);border:1px solid rgba(255,255,255,.08)}
+            .card .th img{width:100%;height:100%;object-fit:cover;display:block}
+            .card .nm{font-size:11.5px;color:#c9c9d6;margin-top:6px;line-height:1.25;
+              display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+            nav{position:fixed;left:0;right:0;bottom:0;max-width:520px;margin:0 auto;display:flex;justify-content:space-between;
+              padding:10px 8px calc(8px + env(safe-area-inset-bottom));background:#08080e;border-top:1px solid #1b1b28;z-index:20}
+            .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;color:var(--muted);background:none;border:0;font-family:inherit;cursor:pointer;padding:0}
+            .tab svg{width:23px;height:23px;filter:drop-shadow(0 0 5px rgba(255,45,149,.45))}
+            .tab.active{color:var(--cyan)}
+            .tab.active svg{filter:drop-shadow(0 0 7px rgba(0,229,255,.85))}
+            .badge{position:relative}
+            .badge b{position:absolute;left:-5px;top:-3px;font-size:8px;background:var(--pink);color:#fff;border-radius:4px;padding:1px 3px}
+            .empty{font-size:12.5px;color:#7b7b8c;padding:6px 2px 10px}
+            #retry{color:var(--cyan);cursor:pointer}
+            #sheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:none;align-items:flex-end}
+            #sheet.open{display:flex}
+            .sheet-in{width:100%;max-width:520px;margin:0 auto;background:#0b0b14;border-radius:18px 18px 0 0;padding:8px 16px calc(20px + env(safe-area-inset-bottom));border-top:1px solid #242436}
+            .grab{width:38px;height:4px;border-radius:2px;background:#33334a;margin:6px auto 12px}
+            .sheet-in img{width:96px;height:140px;object-fit:cover;border-radius:8px;float:left;margin:0 12px 8px 0}
+            .sheet-in h2{font-size:16px;margin:0 0 6px}
+          </style>
+          </head>
+          <body>
+          <header>
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+            <div class="logo"><svg viewBox="0 0 176 46" fill="none">
+              <path d="M4 34 L26 9 L50 34 Z" stroke="#00e5ff" stroke-width="1.6" opacity=".85"/>
+              <path d="M20 38 L50 6 L82 38 Z" stroke="#ff2d95" stroke-width="1.6"/>
+              <text x="24" y="28" fill="#f4f4ff" font-size="16" font-weight="800" font-family="system-ui">Mamba<tspan fill="#ff2d95">TV</tspan></text>
+              <path d="M114 34c0-9 6-14 6-14s-2 7 2 9 5-6 5-6 4 6 0 11" stroke="#a855f7" stroke-width="2" stroke-linecap="round" opacity=".9"/>
+            </svg></div>
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M16 9.5a4 4 0 0 0-6 0"/></svg>
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14"/></svg>
+            <div class="avatar"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0z"/></svg></div>
+            <svg class="ico gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.2v2.2M12 18.6v2.2M3.2 12h2.2M18.6 12h2.2M5.8 5.8l1.6 1.6M16.6 16.6l1.6 1.6M18.2 5.8l-1.6 1.6M7.4 16.6l-1.6 1.6"/></svg>
+          </header>
+
+          <div class="search">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
+            <input id="q" type="search" placeholder="Buscar título o actor...">
+          </div>
+
+          <section class="hero">
+            <span class="tag">RECOMENDACIÓN GENERAL</span>
+            <div class="poster" id="hero"><img alt="" src="https://cinecalidad.onl/wp-content/uploads/thumbs/b3883a46e070e072d5d16e9694858384_hd.webp"></div>
+            <div class="meta"><span class="chip">Película</span><span class="star">★</span><span>7.5</span><span>2026</span><span class="muted">Latino</span></div>
+            <p class="desc">Recién agregado en CineCalidad. Tocá Reproducir para abrirlo en el reproductor integrado.</p>
+            <div class="actions">
+              <button class="btn play" id="heroPlay"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>Reproducir</button>
+              <button class="btn ghost" id="heroList">+ Mi Lista</button>
+            </div>
+            <button class="btn ghost sm" id="heroSheet">Ver ficha</button>
+          </section>
+
+          <section class="row"><h3 id="rowTitle">Tendencias ahora</h3><div class="strip" id="s1"></div></section>
+          <section class="row" id="row2"><h3>Películas recientes</h3><div class="strip" id="s2"></div></section>
+
+          <nav id="tabs">
+            <button class="tab active" data-t="Inicio"><span class="badge"><b>58</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9.5 21v-6h5v6"/></svg></span>Inicio</button>
+            <button class="tab" data-t="Películas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="m2.5 10 4-4M8 6l4 4M14 6l4 4M20 6l1.5 4"/></svg>Películ…</button>
+            <button class="tab" data-t="Series"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="4" width="14" height="16" rx="2"/><path d="M16.5 9.5 21 7v10l-4.5-2.5"/></svg>Series</button>
+            <button class="tab" data-t="Animes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8 15c1.5-1.5 6.5-1.5 8 0M9 9.5h.01M15 9.5h.01"/></svg>Animes</button>
+            <button class="tab" data-t="Mi Lista"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Mi Lista</button>
+          </nav>
+
+          <div id="sheet"></div>
+          <script src="app.js"></script>
+          </body>
+          </html>
+          EOF
+
+          cat > web/app.js <<'EOF'
+          const MIRRORS = ["https://cinecalidad.onl", "https://cinecalidad.am", "https://cinecalidad.vg"];
+          const PROXIES = [
+            u => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u),
+            u => "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(u),
+            u => "https://corsproxy.io/?url=" + encodeURIComponent(u)
+          ];
+          const TTL = 30 * 60 * 1000;
+
+          const cache = {
+            get(k) {
+              try { const o = JSON.parse(localStorage.getItem("cc:" + k)); if (o && Date.now() - o.t < TTL) return o.d; } catch (e) {}
+              return null;
+            },
+            set(k, d) { try { localStorage.setItem("cc:" + k, JSON.stringify({ t: Date.now(), d })); } catch (e) {} }
+          };
+
+          async function getHtml(path) {
+            const c = cache.get(path);
+            if (c) return c;
+            for (const m of MIRRORS) {
+              for (const px of PROXIES) {
+                try {
+                  const ctl = new AbortController();
+                  const t = setTimeout(() => ctl.abort(), 9000);
+                  const res = await fetch(px(m + path), { signal: ctl.signal });
+                  clearTimeout(t);
+                  if (!res.ok) continue;
+                  const html = await res.text();
+                  if (!html || html.length < 500) continue;
+                  cache.set(path, html);
+                  return html;
+                } catch (e) {}
+              }
+            }
+            throw new Error("sin-fuente");
+          }
+
+          function parse(html) {
+            const doc = new DOMParser().parseFromString(html, "text/html");
+            const out = [];
+            doc.querySelectorAll("article").forEach(art => {
+              const a = art.querySelector('a[href*="/peliculas/"],a[href*="/series/"]');
+              const img = art.querySelector("img");
+              if (!a || !img) return;
+              out.push({
+                url: a.href,
+                title: (img.getAttribute("alt") || art.querySelector(".card-title")?.textContent || "").trim(),
+                poster: img.getAttribute("src") || "",
+                year: (art.querySelector(".ar-year")?.textContent || "").trim(),
+                rating: (art.querySelector(".ar-ra")?.textContent || "").trim(),
+                plot: (art.querySelector(".card-title ~ p")?.textContent || "").trim(),
+                type: a.href.includes("/series/") ? "Serie" : "Película"
+              });
+            });
+            return out.filter(o => o.title && o.poster);
+          }
+
+          const SECTIONS = { Inicio: ["/", "/peliculas"], "Películas": ["/peliculas"], Series: ["/series"], Animes: ["/animes"] };
+
+          function card(o) {
+            const d = document.createElement("div");
+            d.className = "card";
+            d.innerHTML = '<div class="th"><img loading="lazy" alt="" src="' + o.poster + '"></div><div class="nm"></div>';
+            d.querySelector(".nm").textContent = o.title;
+            d.onclick = () => sheet(o);
+            return d;
+          }
+
+          async function loadSection(name, target) {
+            target.innerHTML = '<div class="empty">Cargando…</div>';
+            try {
+              const paths = SECTIONS[name] || ["/"];
+              const sets = await Promise.all(paths.map(p => getHtml(p).then(parse).catch(() => [])));
+              const items = sets.flat();
+              target.innerHTML = "";
+              if (!items.length) { target.innerHTML = '<div class="empty">Sin resultados</div>'; return; }
+              items.slice(0, 18).forEach(o => target.appendChild(card(o)));
+            } catch (e) {
+              target.innerHTML = '<div class="empty">No se pudo conectar a CineCalidad. <b id="retry">Reintentar</b></div>';
+              target.querySelector("#retry").onclick = () => loadSection(name, target);
+            }
+          }
+
+          async function search(q) {
+            const target = document.getElementById("s1");
+            document.getElementById("rowTitle").textContent = "Resultados";
+            document.getElementById("row2").hidden = true;
+            target.innerHTML = '<div class="empty">Buscando…</div>';
+            try {
+              const items = parse(await getHtml("/?s=" + encodeURIComponent(q)));
+              target.innerHTML = "";
+              if (!items.length) { target.innerHTML = '<div class="empty">Nada para esa búsqueda</div>'; return; }
+              items.forEach(o => target.appendChild(card(o)));
+            } catch (e) { target.innerHTML = '<div class="empty">Error de búsqueda</div>'; }
+          }
+
+          function openPage(url) {
+            if (window.Mamba) Mamba.open(url);
+            else window.open(url, "_blank", "noopener");
+          }
+
+          function sheet(o) {
+            const el = document.getElementById("sheet");
+            el.innerHTML =
+              '<div class="sheet-in"><div class="grab"></div><img alt="" src="' + o.poster + '">' +
+              '<h2></h2><div class="meta"><span class="chip"></span><span class="star">★</span><span>' + (o.rating || "—") +
+              '</span><span>' + o.year + '</span></div><p class="desc"></p>' +
+              '<div class="actions"><button class="btn play" id="go">Reproducir</button><button class="btn ghost" id="save">+ Mi Lista</button></div></div>';
+            el.querySelector("h2").textContent = o.title;
+            el.querySelector(".chip").textContent = o.type;
+            el.querySelector(".desc").textContent = o.plot || "Sin sinopsis disponible.";
+            el.querySelector("#go").onclick = () => openPage(o.url);
+            el.querySelector("#save").onclick = () => { save(o); el.querySelector("#save").textContent = "✓ Guardado"; };
+            el.classList.add("open");
+            el.onclick = e => { if (e.target === el) el.classList.remove("open"); };
+          }
+
+          function save(o) {
+            const l = JSON.parse(localStorage.getItem("lista") || "[]");
+            if (!l.find(x => x.url === o.url)) l.unshift(o);
+            localStorage.setItem("lista", JSON.stringify(l.slice(0, 60)));
+          }
+
+          function loadList() {
+            const l = JSON.parse(localStorage.getItem("lista") || "[]");
+            const t = document.getElementById("s1");
+            t.innerHTML = "";
+            if (!l.length) { t.innerHTML = '<div class="empty">Todavía no guardaste nada</div>'; return; }
+            l.forEach(o => t.appendChild(card(o)));
+          }
+
+          document.getElementById("tabs").addEventListener("click", e => {
+            const b = e.target.closest(".tab"); if (!b) return;
+            document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+            b.classList.add("active");
+            const t = b.dataset.t;
+            document.getElementById("row2").hidden = t !== "Inicio";
+            if (t === "Mi Lista") { document.getElementById("rowTitle").textContent = "Mi Lista"; return loadList(); }
+            document.getElementById("rowTitle").textContent = t === "Inicio" ? "Tendencias ahora" : t + " · recientes";
+            loadSection(t, document.getElementById("s1"));
+          });
+
+          let tid;
+          document.getElementById("q").addEventListener("input", e => {
+            clearTimeout(tid);
+            const v = e.target.value.trim();
+            if (v.length < 2) {
+              document.getElementById("rowTitle").textContent = "Tendencias ahora";
+              document.getElementById("row2").hidden = false;
+              return loadSection("Inicio", document.getElementById("s1"));
+            }
+            tid = setTimeout(() => search(v), 450);
+          });
+
+          loadSection("Inicio", document.getElementById("s1"));
+          loadSection("Inicio", document.getElementById("s2"));
+
+          if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+          EOF
+
+          cat > web/manifest.webmanifest <<'EOF'
+          {
+            "name": "MambaTV",
+            "short_name": "MambaTV",
+            "start_url": "./",
+            "display": "standalone",
+            "background_color": "#06060a",
+            "theme_color": "#06060a",
+            "icons": [
+              { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+              { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+            ]
+          }
+          EOF
+
+          cat > web/sw.js <<'EOF'
+          const C = "mambatv-v1";
+          self.addEventListener("install", e => e.waitUntil(
+            caches.open(C).then(c => c.addAll(["./", "./app.js", "./manifest.webmanifest"]))
+          ));
+          self.addEventListener("fetch", e => {
+            if (e.request.method !== "GET") return;
+            e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).catch(() => caches.match("./"))));
+          });
+          EOF
+
+          cat > android/settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "MambaTV"
+          include ":app"
+          EOF
+
+          cat > android/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          EOF
+
+          cat > android/gradle.properties <<'EOF'
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          org.gradle.jvmargs=-Xmx2048m
+          EOF
+
+          cat > android/app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' }
+
+          def ks = System.getenv("KEYSTORE_FILE")
+
+          android {
+              namespace 'com.baskettv23.mambatv'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.baskettv23.mambatv"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+              signingConfigs {
+                  if (ks) {
+                      release {
+                          storeFile file(ks)
+                          storePassword System.getenv("KEYSTORE_PASSWORD")
+                          keyAlias System.getenv("KEY_ALIAS")
+                          keyPassword System.getenv("KEY_PASSWORD")
+                      }
+                  }
+              }
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                      signingConfig ks ? signingConfigs.release : signingConfigs.debug
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+
+          dependencies { implementation 'androidx.appcompat:appcompat:1.7.0' }
+          EOF
+
+          cat > android/app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <application
+                  android:allowBackup="true"
+                  android:icon="@drawable/appicon"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:hardwareAccelerated="true"
+                  android:theme="@style/AppTheme">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:screenOrientation="portrait"
+                      android:configChanges="orientation|screenSize|keyboardHidden">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+                  <activity
+                      android:name=".PlayerActivity"
+                      android:configChanges="orientation|screenSize|keyboardHidden"/>
+              </application>
+          </manifest>
+          EOF
+
+          cat > android/app/src/main/java/com/baskettv23/mambatv/MainActivity.java <<'EOF'
+          package com.baskettv23.mambatv;
+
+          import android.annotation.SuppressLint;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import androidx.appcompat.app.AppCompatActivity;
+
+          public class MainActivity extends AppCompatActivity {
+
+              private WebView web;
+
+              @SuppressLint("SetJavaScriptEnabled")
+              @Override
+              protected void onCreate(Bundle saved) {
+                  super.onCreate(saved);
+                  getWindow().setStatusBarColor(Color.parseColor("#06060a"));
+                  getWindow().setNavigationBarColor(Color.parseColor("#06060a"));
+
+                  web = new WebView(this);
+                  web.setBackgroundColor(Color.parseColor("#06060a"));
+
+                  WebSettings s = web.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setMediaPlaybackRequiresUserGesture(false);
+                  s.setAllowFileAccess(true);
+                  s.setLoadWithOverviewMode(true);
+                  s.setUseWideViewPort(true);
+
+                  web.addJavascriptInterface(new Bridge(), "Mamba");
+
+                  web.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                          if (url.startsWith("file://")) return false;
+                          if (url.startsWith("http")) { openPlayer(url); return true; }
+                          return true;
+                      }
+                  });
+
+                  web.loadUrl("file:///android_asset/www/index.html");
+                  setContentView(web);
+              }
+
+              class Bridge {
+                  @JavascriptInterface
+                  public void open(String url) {
+                      runOnUiThread(() -> openPlayer(url));
+                  }
+              }
+
+              private void openPlayer(String url) {
+                  Intent i = new Intent(this, PlayerActivity.class);
+                  i.putExtra("url", url);
+                  startActivity(i);
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (web != null && web.canGoBack()) web.goBack();
+                  else super.onBackPressed();
+              }
+          }
+          EOF
+
+          cat > android/app/src/main/java/com/baskettv23/mambatv/PlayerActivity.java <<'EOF'
+          package com.baskettv23.mambatv;
+
+          import android.annotation.SuppressLint;
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.webkit.CookieManager;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import androidx.appcompat.app.AppCompatActivity;
+
+          public class PlayerActivity extends AppCompatActivity {
+
+              @SuppressLint("SetJavaScriptEnabled")
+              @Override
+              protected void onCreate(Bundle saved) {
+                  super.onCreate(saved);
+                  getWindow().setStatusBarColor(Color.parseColor("#06060a"));
+
+                  WebView web = new WebView(this);
+                  WebSettings s = web.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setMediaPlaybackRequiresUserGesture(false);
+                  s.setUserAgentString(s.getUserAgentString().replace("; wv", ""));
+                  CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+
+                  web.setWebViewClient(new WebViewClient());
+                  web.loadUrl(getIntent().getStringExtra("url"));
+                  setContentView(web);
+              }
+          }
+          EOF
+
+          cat > android/app/src/main/res/values/strings.xml <<'EOF'
+          <resources><string name="app_name">MambaTV</string></resources>
+          EOF
+
+          cat > android/app/src/main/res/values/styles.xml <<'EOF'
+          <resources>
+              <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
+                  <item name="android:windowBackground">#06060a</item>
+                  <item name="android:statusBarColor">#06060a</item>
+                  <item name="android:navigationBarColor">#06060a</item>
+              </style>
+          </resources>
+          EOF
+
+          cat > android/app/src/main/res/drawable/appicon.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#06060a" android:pathData="M0,0h108v108h-108z"/>
+              <path android:strokeColor="#00E5FF" android:strokeWidth="2" android:fillColor="#00000000"
+                  android:pathData="M20,74 L40,40 L60,74 Z"/>
+              <path android:strokeColor="#FF2D95" android:strokeWidth="2.5" android:fillColor="#00000000"
+                  android:pathData="M34,80 L54,28 L76,80 Z"/>
+              <path android:strokeColor="#A855F7" android:strokeWidth="2.5" android:strokeLineCap="round"
+                  android:fillColor="#00000000"
+                  android:pathData="M58,58c0,-10 7,-16 7,-16s-2,8 2,10 6,-7 6,-7 5,7 0,13"/>
+          </vector>
+          EOF
+
+          cat > .github/workflows/build-apk.yml <<'EOF'
+          name: Build APK
+
+          on:
+            push:
+              branches: [main]
+            workflow_dispatch:
+
+          permissions:
+            contents: write
+
+          jobs:
+            build:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v4
+
+                - uses: actions/setup-java@v4
+                  with:
+                    distribution: temurin
+                    java-version: '17'
+
+                - uses: gradle/actions/setup-gradle@v4
+                  with:
+                    gradle-version: '8.7'
+
+                - name: Keystore (opcional)
+                  if: @@EX@@ secrets.KEYSTORE_BASE64 != '' }}
+                  run: echo "@@EX@@ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/release.jks
+
+                - name: Copiar la web dentro de la app
+                  run: |
+                    mkdir -p android/app/src/main/assets/www/icons
+                    cp web/index.html web/app.js web/manifest.webmanifest web/sw.js android/app/src/main/assets/www/
+                    cp web/icons/*.png android/app/src/main/assets/www/icons/
+
+                - name: Compilar
+                  env:
+                    KEYSTORE_FILE: @@EX@@ secrets.KEYSTORE_BASE64 != '' && 'release.jks' || '' }}
+                    KEYSTORE_PASSWORD: @@EX@@ secrets.KEYSTORE_PASSWORD }}
+                    KEY_ALIAS: @@EX@@ secrets.KEY_ALIAS }}
+                    KEY_PASSWORD: @@EX@@ secrets.KEY_PASSWORD }}
+                  run: |
+                    cd android
+                    if [ -n "$KEYSTORE_FILE" ]; then gradle assembleRelease --no-daemon
+                    else gradle assembleDebug --no-daemon; fi
+
+                - name: Publicar Release
+                  uses: softprops/action-gh-release@v2
+                  with:
+                    tag_name: v1.0.@@EX@@ github.run_number }}
+                    name: MambaTV v1.0.@@EX@@ github.run_number }}
+                    files: android/app/build/outputs/apk/**/*.apk
+          EOF
+
+          cat > .github/workflows/pages.yml <<'EOF'
+          name: Publicar web
+
+          on:
+            push:
+              branches: [main]
+            workflow_dispatch:
+
+          permissions:
+            contents: read
+            pages: write
+            id-token: write
+
+          jobs:
+            deploy:
+              runs-on: ubuntu-latest
+              environment:
+                name: github-pages
+                url: @@EX@@ steps.dep.outputs.page_url }}
+              steps:
+                - uses: actions/checkout@v4
+                - uses: actions/upload-pages-artifact@v3
+                  with:
+                    path: web
+                - id: dep
+                  uses: actions/deploy-pages@v4
+          EOF
+
+          EX='$'
+          sed -i "s|@@EX@@|${EX}{{|g" .github/workflows/build-apk.yml .github/workflows/pages.yml
+
+          rm .github/workflows/bootstrap.yml
+
+      - name: Commit y push
+        run: |
+          git config user.name "mambatv-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          git commit -m "MambaTV: app completa"
+          git push origin HEAD:main
